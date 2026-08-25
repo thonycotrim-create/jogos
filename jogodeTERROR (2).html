@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cidade Perdida — Gráficos Aprimorados & Modos de Jogo</title>
+<style>
+  :root{
+    --bg:#020305;
+    --fog:#070a0f;
+    --accent:#8fb3ff;
+    --accent2:#f0c674;
+    --danger:#ff4d4d;
+    --panel:rgba(4,7,12,0.92);
+    --line:rgba(143,179,255,0.3);
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;overflow:hidden;
+    background:var(--bg);
+    font-family:'Georgia','Times New Roman',serif;
+    color:#dfe6f0;
+    -webkit-user-select:none;user-select:none;
+  }
+  #canvas-wrap{position:fixed;inset:0;}
+  canvas{display:block;width:100%;height:100%;}
+
+  .overlay{
+    position:fixed;inset:0;
+    display:flex;align-items:center;justify-content:center;
+    flex-direction:column;
+    background:radial-gradient(ellipse at center, rgba(5,8,14,0.7) 0%, rgba(1,2,3,0.98) 80%);
+    z-index:50;
+    text-align:center;
+    padding:24px;
+  }
+  .hidden{display:none !important;}
+
+  .titulo-jogo{
+    font-size:clamp(36px,6vw,68px);
+    letter-spacing:8px;
+    font-weight:400;
+    color:#fff;
+    text-shadow:0 0 30px rgba(143,179,255,0.6), 0 0 5px #000;
+    margin:0;
+  }
+  .subtitulo{
+    margin-top:10px;
+    font-style:italic;
+    letter-spacing:2px;
+    color:var(--accent2);
+    font-size:clamp(13px,1.8vw,17px);
+  }
+  .menu-botoes{
+    margin-top:35px;
+    display:flex;flex-direction:column;gap:12px;
+    width:min(320px,80vw);
+  }
+  .btn{
+    background:transparent;
+    border:1px solid var(--line);
+    color:#dfe6f0;
+    padding:13px 18px;
+    font-family:inherit;
+    font-size:14px;
+    letter-spacing:3px;
+    cursor:pointer;
+    transition:all .25s ease;
+    text-transform:uppercase;
+  }
+  .btn:hover{background:rgba(143,179,255,0.18);border-color:var(--accent);color:#fff;box-shadow:0 0 12px rgba(143,179,255,0.3);}
+  .btn.small{padding:8px 12px;font-size:11px;letter-spacing:2px;}
+  
+  .painel-texto{
+    max-width:560px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    padding:24px 28px;
+    line-height:1.7;
+    font-size:14px;
+    text-align:left;
+  }
+  .painel-texto h3{
+    margin-top:0;color:var(--accent2);letter-spacing:2px;font-weight:400;
+    border-bottom:1px solid var(--line);padding-bottom:8px;
+  }
+  .painel-texto kbd{
+    background:#161f2e;border:1px solid var(--line);border-radius:3px;
+    padding:2px 6px;font-family:monospace;color:#fff;
+  }
+
+  /* HUD */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none;}
+  #hud.ativo{display:block;}
+  .hud-canto{position:absolute;padding:14px 18px;}
+  #objetivo-box{top:0;left:0;max-width:340px;}
+  #objetivo-box .rotulo{font-size:10px;letter-spacing:3px;color:var(--accent2);opacity:.9;}
+  #objetivo-box .texto{margin-top:4px;font-size:14px;color:#eef2ff;text-shadow:0 1px 4px #000;}
+  
+  #pistas-box{top:0;right:0;text-align:right;}
+  #pistas-box .rotulo{font-size:10px;letter-spacing:3px;color:var(--accent2);}
+  #pistas-box .texto{margin-top:4px;font-size:17px;color:#fff;text-shadow:0 1px 4px #000;}
+
+  #energia-box{bottom:0;left:0;width:230px;}
+  #energia-box .rotulo{font-size:9px;letter-spacing:3px;color:var(--accent2);}
+  .barra-fundo{margin-top:5px;height:8px;width:100%;background:rgba(255,255,255,0.08);border:1px solid var(--line);}
+  #barra-energia{height:100%;width:100%;background:linear-gradient(90deg,#4c76d6,#8fb3ff);transition:width .15s linear;}
+
+  #bateria-box{bottom:35px;left:0;width:230px;padding:0 18px;}
+  #bateria-box .rotulo{font-size:9px;letter-spacing:3px;color:#ffe9a8;}
+  #barra-bateria{height:100%;width:100%;background:linear-gradient(90deg,#d9a441,#ffe9a8);transition:width .15s linear;}
+
+  #lanterna-box{bottom:0;right:0;font-size:11px;letter-spacing:2px;color:#9fb0c8;text-shadow:0 1px 4px #000;}
+  #lanterna-box.on{color:#ffe9a8;}
+
+  #crosshair{
+    position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;
+    border-radius:50%;background:rgba(255,255,255,0.8);box-shadow:0 0 5px rgba(0,0,0,0.9);
+  }
+  #interagir-prompt{
+    position:absolute;left:50%;bottom:14%;transform:translateX(-50%);
+    background:var(--panel);border:1px solid var(--line);
+    padding:8px 16px;font-size:12px;letter-spacing:1px;opacity:0;transition:opacity .15s ease;
+  }
+  #interagir-prompt.visivel{opacity:1;}
+
+  #mensagem-box{
+    position:absolute;left:50%;bottom:22%;transform:translateX(-50%);
+    max-width:500px;text-align:center;background:var(--panel);border:1px solid var(--line);
+    padding:14px 20px;font-size:14px;line-height:1.5;font-style:italic;opacity:0;transition:opacity .4s ease;
+  }
+  #mensagem-box.visivel{opacity:1;}
+
+  #banner-pista{
+    position:absolute;top:18%;left:50%;transform:translateX(-50%);
+    background:rgba(10,14,22,0.95);border:1px solid var(--accent2);
+    padding:10px 24px;letter-spacing:3px;font-size:13px;color:var(--accent2);opacity:0;transition:opacity .5s ease;
+  }
+  #banner-pista.visivel{opacity:1;}
+
+  #evento-texto{
+    position:absolute;top:40%;left:50%;transform:translateX(-50%);
+    font-size:14px;font-style:italic;color:var(--danger);opacity:0;transition:opacity 0.8s ease;
+    text-shadow:0 1px 6px #000;font-weight:bold;letter-spacing:2px;
+  }
+  #evento-texto.visivel{opacity:1;}
+
+  /* Inventário */
+  #inventario{
+    position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+    background:rgba(2,3,5,0.88);pointer-events:auto;
+  }
+  #inventario.ativo{display:flex;}
+  #inventario-painel{
+    width:min(460px,85vw);max-height:75vh;overflow:auto;
+    background:var(--panel);border:1px solid var(--line);padding:22px;
+  }
+  #inventario-painel h2{
+    margin:0 0 12px;letter-spacing:4px;font-size:15px;font-weight:400;color:var(--accent2);
+    border-bottom:1px solid var(--line);padding-bottom:8px;
+  }
+  .item-inventario{
+    display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.05);
+    font-size:13px;text-align:left;
+  }
+  .item-inventario .icone{font-size:22px;min-width:28px;text-align:center;}
+  .item-inventario .desc{opacity:.7;font-size:11px;margin-top:2px;font-style:italic;}
+  #inventario-vazio{opacity:.6;font-style:italic;font-size:12px;padding:18px 0;}
+
+  #fade-preto{
+    position:fixed;inset:0;background:#000;z-index:60;opacity:0;pointer-events:none;transition:opacity 1.6s ease;
+  }
+  #fade-preto.visivel{opacity:1;}
+</style>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+
+<!-- TELA INICIAL -->
+<div id="tela-inicial" class="overlay">
+  <h1 class="titulo-jogo">CIDADE PERDIDA</h1>
+  <p class="subtitulo">"Fuja da criatura. Descubra a verdade."[cite: 1]</p>
+  <div class="menu-botoes">
+    <button class="btn" id="btn-jogar">Jogar</button>
+    <button class="btn" id="btn-controles">Controles</button>
+    <button class="btn" id="btn-sobre">Sobre</button>
+  </div>
+</div>
+
+<!-- SELEÇÃO DE MODO DE JOGO -->
+<div id="tela-modos" class="overlay hidden">
+  <h1 class="titulo-jogo" style="font-size:34px;letter-spacing:6px;">SELECIONE O MODO</h1>
+  <p class="subtitulo">Escolha o nível de desafio do pesadelo</p>
+  <div class="menu-botoes" style="margin-top:25px;">
+    <button class="btn" id="modo-facil" style="border-color:#4c76d6;">1. Fácil</button>
+    <button class="btn" id="modo-medio" style="border-color:#d9a441;">2. Médio</button>
+    <button class="btn" id="modo-dificil" style="border-color:var(--danger);">3. Difícil</button>
+    <button class="btn small" data-voltar="menu" style="margin-top:10px;">Voltar</button>
+  </div>
+</div>
+
+<!-- CONTROLES -->
+<div id="tela-controles" class="overlay hidden">
+  <div class="painel-texto">
+    <h3>CONTROLES</h3>
+    <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> — mover[cite: 1]</p>
+    <p><kbd>SHIFT</kbd> — correr (Cuidado: o monstro te ouve correr)[cite: 1]</p>
+    <p><kbd>Mouse</kbd> — olhar ao redor[cite: 1]</p>
+    <p><kbd>E</kbd> — interagir / coletar itens[cite: 1]</p>
+    <p><kbd>F</kbd> — ligar/desligar lanterna[cite: 1]</p>
+    <p><kbd>I</kbd> — abrir/fechar inventário[cite: 1]</p>
+    <p><kbd>ESC</kbd> — pausar[cite: 1]</p>
+  </div>
+  <div class="menu-botoes"><button class="btn small" data-voltar="menu">Voltar</button></div>
+</div>
+
+<!-- SOBRE -->
+<div id="tela-sobre" class="overlay hidden">
+  <div class="painel-texto">
+    <h3>SOBRE</h3>
+    <p>Uma entidade sombria vaga por esta cidade abandonada. Ela é atraída por barulhos e pela sua presença[cite: 1].</p>
+    <p>Gráficos aprimorados com texturas dinâmicas, sombras suaves e iluminação avançada. Ache as 3 pistas e abra a casa secreta[cite: 1].</p>
+  </div>
+  <div class="menu-botoes"><button class="btn small" data-voltar="menu">Voltar</button></div>
+</div>
+
+<!-- PAUSA -->
+<div id="tela-pausa" class="overlay hidden">
+  <h1 class="titulo-jogo" style="font-size:32px;letter-spacing:5px;">JOGO PAUSADO</h1>
+  <div class="menu-botoes">
+    <button class="btn" id="btn-continuar">Continuar</button>
+    <button class="btn" id="btn-inventario-pausa">Inventário</button>
+    <button class="btn" id="btn-controles-pausa">Controles</button>
+    <button class="btn" id="btn-reiniciar">Reiniciar</button>
+    <button class="btn" id="btn-menu-principal">Menu Principal</button>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="tela-gameover" class="overlay hidden">
+  <h1 class="titulo-jogo" style="font-size:38px; color:var(--danger);">VOCÊ FOI PEGO</h1>
+  <p class="subtitulo">"A Sombra te consumiu na escuridão."</p>
+  <div class="menu-botoes" style="margin-top:25px;">
+    <button class="btn" id="btn-tentar-novamente">Tentar Novamente</button>
+  </div>
+</div>
+
+<!-- VITÓRIA -->
+<div id="tela-vitoria" class="overlay hidden">
+  <h1 class="titulo-jogo" style="font-size:40px;">CIDADE PERDIDA</h1>
+  <p class="subtitulo">"Você escapou do pesadelo."[cite: 1]</p>
+  <p style="margin-top:18px;letter-spacing:5px;color:var(--accent2);font-size:18px;">VOCÊ VENCEU</p>
+  <div class="menu-botoes">
+    <button class="btn" id="btn-jogar-novamente">Jogar Novamente</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-canto" id="objetivo-box">
+    <div class="rotulo">OBJETIVO</div>
+    <div class="texto" id="objetivo-texto">Explore a cidade e fuja da criatura.</div>
+  </div>
+  <div class="hud-canto" id="pistas-box">
+    <div class="rotulo">PISTAS</div>
+    <div class="texto" id="pistas-texto">0/3</div>
+  </div>
+  <div class="hud-canto" id="energia-box">
+    <div class="rotulo">ENERGIA FÍSICA</div>
+    <div class="barra-fundo"><div id="barra-energia"></div></div>
+  </div>
+  <div class="hud-canto" id="bateria-box">
+    <div class="rotulo">BATERIA LANTERNA</div>
+    <div class="barra-fundo"><div id="barra-bateria"></div></div>
+  </div>
+  <div class="hud-canto" id="lanterna-box">[F] LANTERNA: DESLIGADA</div>
+  <div id="crosshair"></div>
+  <div id="interagir-prompt">[E] INTERAGIR</div>
+  <div id="mensagem-box"></div>
+  <div id="banner-pista">NOVO ITEM / PISTA ENCONTRADO</div>
+  <div id="evento-texto"></div>
+</div>
+
+<!-- INVENTÁRIO -->
+<div id="inventario">
+  <div id="inventario-painel">
+    <h2>INVENTÁRIO</h2>
+    <div id="inventario-lista"></div>
+    <div id="inventario-vazio">Você ainda não encontrou nada.</div>
+    <div class="menu-botoes" style="margin-top:18px; width:100%;">
+      <button class="btn small" id="btn-fechar-inventario" style="width:100%;">Fechar Inventário</button>
+    </div>
+  </div>
+</div>
+
+<div id="fade-preto"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* GERADOR DE TEXTURAS PROCEDURAIS PARA QUALIDADE GRÁFICA SUPERIOR */
+function criarTexturaProcedural(tipo) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  
+  if(tipo === 'tijolo'){
+    ctx.fillStyle = '#3a322b'; ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle = '#221c17'; ctx.lineWidth = 4;
+    const h = 32, w = 64;
+    for(let y=0; y<=256; y+=h){
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(256,y); ctx.stroke();
+      const offset = (y/h)%2 === 0 ? 0 : w/2;
+      for(let x=offset; x<=256; x+=w){
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+h); ctx.stroke();
+      }
+    }
+  } else if(tipo === 'asfalto'){
+    ctx.fillStyle = '#181b20'; ctx.fillRect(0,0,256,256);
+    for(let i=0; i<4000; i++){
+      const x = Math.random()*256, y = Math.random()*256;
+      ctx.fillStyle = Math.random() > 0.5 ? '#262b33' : '#0d0f12';
+      ctx.fillRect(x,y,2,2);
+    }
+  } else if(tipo === 'madeira'){
+    ctx.fillStyle = '#423020'; ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle = '#2b1e12'; ctx.lineWidth = 3;
+    for(let i=0; i<15; i++){
+      ctx.beginPath(); ctx.moveTo(0, i*18 + Math.random()*5); ctx.lineTo(256, i*18 + Math.random()*5); ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+const Texturas = {
+  tijolo: criarTexturaProcedural('tijolo'),
+  asfalto: criarTexturaProcedural('asfalto'),
+  madeira: criarTexturaProcedural('madeira')
+};
+
+const DificuldadeConfig = {
+  facil: { velMonstro: 2.2, alcanceVisao: 24, drenoBateria: 1.8, staminaRecup: 20 },
+  medio: { velMonstro: 3.2, alcanceVisao: 36, drenoBateria: 3.5, staminaRecup: 13 },
+  dificil: { velMonstro: 4.5, alcanceVisao: 50, drenoBateria: 5.5, staminaRecup: 8 }
+};
+
+const Jogo = {
+  estado: 'menu',
+  modoAtual: 'medio',
+  clock: new THREE.Clock(),
+  cluesFound: 0,
+  totalClues: 3,
+  inventario: [],
+  flashlightOn: false,
+  batteryLevel: 100,
+  secretHouseUnlocked: false,
+  finalDisparado: false,
+  proximoEvento: 6 + Math.random() * 8,
+};
+
+const Jogador = {
+  pos: new THREE.Vector3(0, 1.7, 26),
+  altura: 1.7,
+  raio: 0.42,
+  yaw: Math.PI,
+  pitch: 0,
+  energia: 100,
+  correndo: false,
+  velocidadeAndar: 4.2,
+  velocidadeCorrer: 8.2,
+};
+
+const Monstro = {
+  mesh: null,
+  olhoEsq: null,
+  olhoDir: null,
+  pos: new THREE.Vector3(30, 0, -30),
+  velocidade: 3.2,
+  alcanceVisao: 36,
+  estado: 'patrulha',
+  alvoPatrulha: new THREE.Vector3(0,0,0),
+  timerTrocaAlvo: 0,
+};
+
+const Input = { w:false, a:false, s:false, d:false, shift:false };
+const colisores = [];
+const interativos = [];
+
+function addColisorCaixa(minX,maxX,minZ,maxZ){ colisores.push({tipo:'caixa',minX,maxX,minZ,maxZ}); }
+function addColisorCirculo(x,z,r){ colisores.push({tipo:'circulo',x,z,r}); }
+
+let renderer, scene, camera, raycaster;
+
+function initRenderizador(){
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.getElementById('canvas-wrap').appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x040609);
+  scene.fog = new THREE.FogExp2(0x040609, 0.028);
+
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 300);
+  camera.rotation.order = 'YXZ';
+  raycaster = new THREE.Raycaster();
+
+  window.addEventListener('resize', ()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+let luzLanterna;
+function initIluminacao(){
+  const ambiente = new THREE.AmbientLight(0x1a243b, 0.5);
+  scene.add(ambiente);
+
+  const lua = new THREE.DirectionalLight(0x7ca1ff, 0.45);
+  lua.position.set(-50, 70, -30);
+  lua.castShadow = true;
+  lua.shadow.mapSize.width = 2048;
+  lua.shadow.mapSize.height = 2048;
+  scene.add(lua);
+
+  luzLanterna = new THREE.SpotLight(0xfff2cf, 0, 30, Math.PI/6, 0.5, 1.2);
+  luzLanterna.visible = false;
+  luzLanterna.castShadow = true;
+  camera.add(luzLanterna);
+  camera.add(luzLanterna.target);
+  luzLanterna.position.set(0.15, -0.1, 0.1);
+  luzLanterna.target.position.set(0, 0, -1);
+  scene.add(camera);
+}
+
+function alternarLanterna(){
+  if(Jogo.batteryLevel <= 0){
+    mostrarMensagem('A bateria da lanterna acabou!');
+    return;
+  }
+  Jogo.flashlightOn = !Jogo.flashlightOn;
+  luzLanterna.visible = Jogo.flashlightOn;
+  luzLanterna.intensity = Jogo.flashlightOn ? 2.8 : 0;
+  atualizarHUDLanterna();
+}
+
+function atualizarHUDLanterna(){
+  const box = document.getElementById('lanterna-box');
+  if(Jogo.batteryLevel <= 0){
+    Jogo.flashlightOn = false;
+    luzLanterna.visible = false;
+    luzLanterna.intensity = 0;
+    box.textContent = '[F] LANTERNA: SEM BATERIA';
+    box.classList.remove('on');
+  } else {
+    box.textContent = '[F] LANTERNA: ' + (Jogo.flashlightOn ? 'LIGADA' : 'DESLIGADA');
+    box.classList.toggle('on', Jogo.flashlightOn);
+  }
+  document.getElementById('barra-bateria').style.width = Jogo.batteryLevel + '%';
+}
+
+const Mat = {
+  chao: new THREE.MeshStandardMaterial({color:0x1c201a, roughness:0.9}),
+  rua: new THREE.MeshStandardMaterial({roughness:0.8, map: Texturas.asfalto}),
+  calcada: new THREE.MeshStandardMaterial({color:0x32363d, roughness:0.8}),
+  parede: new THREE.MeshStandardMaterial({roughness:0.8, map: Texturas.tijolo}),
+  parede2: new THREE.MeshStandardMaterial({color:0x2c323d, roughness:0.7}),
+  telhado: new THREE.MeshStandardMaterial({color:0x171412, roughness:0.9}),
+  predio: new THREE.MeshStandardMaterial({color:0x21252d, roughness:0.75}),
+  metal: new THREE.MeshStandardMaterial({color:0x3d424a, roughness:0.4, metalness:0.7}),
+  madeira: new THREE.MeshStandardMaterial({roughness:0.85, map: Texturas.madeira}),
+  carro: new THREE.MeshStandardMaterial({color:0x521d1d, roughness:0.5, metalness:0.4}),
+  vidroAceso: new THREE.MeshStandardMaterial({color:0xffe194, emissive:0xffd270, emissiveIntensity:1.0}),
+  vidroApagado: new THREE.MeshStandardMaterial({color:0x0b0e12, roughness:0.3}),
+  folhagem: new THREE.MeshStandardMaterial({color:0x162415, roughness:0.9}),
+  tronco: new THREE.MeshStandardMaterial({color:0x2b1e15, roughness:1}),
+  pedra: new THREE.MeshStandardMaterial({color:0x3a3d38, roughness:0.9}),
+  item: new THREE.MeshStandardMaterial({color:0xffe9a8, emissive:0xd9a441, emissiveIntensity:0.7}),
+  secreta: new THREE.MeshStandardMaterial({color:0x160707, roughness:0.8}),
+  monstro: new THREE.MeshStandardMaterial({color:0x050505, roughness:0.9, emissive:0x220000}),
+  olhoMonstro: new THREE.MeshBasicMaterial({color:0xff0000}),
+};
+
+function initMundo(){
+  criarChaoERuas();
+  criarPraca();
+  criarPostes();
+  criarCasasDecorativas();
+  criarCasaComPista('Pista1', -34, -14, 1);
+  criarPredioComPista(-8, -58, 2);
+  criarFlorestaComPista();
+  criarCasaSecreta(68, 70);
+  criarCarros();
+  criarArvoresEspalhadas();
+  criarObjetosDeCenario();
+  criarPilhasEspalhadas();
+  criarMonstroMesh();
+  limitesDoMapa();
+}
+
+function criarMonstroMesh(){
+  const g = new THREE.Group();
+  const corpoGeo = new THREE.CylinderGeometry(0.3, 0.41, 2.3, 10);
+  const corpo = new THREE.Mesh(corpoGeo, Mat.monstro);
+  corpo.position.y = 1.15; corpo.castShadow = true;
+  g.add(corpo);
+
+  const cabecaGeo = new THREE.SphereGeometry(0.33, 10, 10);
+  const cabeca = new THREE.Mesh(cabecaGeo, Mat.monstro);
+  cabeca.position.y = 2.4; g.add(cabeca);
+
+  const olhoGeo = new THREE.SphereGeometry(0.05, 8, 8);
+  Monstro.olhoEsq = new THREE.Mesh(olhoGeo, Mat.olhoMonstro);
+  Monstro.olhoEsq.position.set(-0.12, 2.45, -0.26);
+  g.add(Monstro.olhoEsq);
+
+  Monstro.olhoDir = new THREE.Mesh(olhoGeo, Mat.olhoMonstro);
+  Monstro.olhoDir.position.set(0.12, 2.45, -0.26);
+  g.add(Monstro.olhoDir);
+
+  const luzM = new THREE.PointLight(0xff0000, 1.2, 6);
+  luzM.position.set(0, 2.3, 0);
+  g.add(luzM);
+
+  g.position.copy(Monstro.pos);
+  scene.add(g);
+  Monstro.mesh = g;
+}
+
+function limitesDoMapa(){
+  const L = 96;
+  addColisorCaixa(-L-2,-L, -L-2, L+2);
+  addColisorCaixa(L, L+2, -L-2, L+2);
+  addColisorCaixa(-L-2, L+2, -L-2,-L);
+  addColisorCaixa(-L-2, L+2, L, L+2);
+}
+
+function criarChaoERuas(){
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(240,240), Mat.chao);
+  chao.rotation.x = -Math.PI/2; chao.receiveShadow = true;
+  scene.add(chao);
+
+  function rua(x,z,w,d, rotY=0){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), Mat.rua);
+    m.rotation.x = -Math.PI/2; m.rotation.z = rotY;
+    m.position.set(x,0.01,z); m.receiveShadow = true;
+    scene.add(m);
+  }
+  rua(0,0,12,200);
+  rua(0,0,200,12);
+  rua(-45,-10,10,90);
+  rua(-30,-58,90,10);
+  rua(50,55,10,80);
+}
+
+function criarPraca(){
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(12,12,0.18,28), Mat.calcada);
+  base.position.set(0,0.09,0); base.receiveShadow = true;
+  scene.add(base);
+
+  const fonteBase = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.8,0.7,18), Mat.pedra);
+  fonteBase.position.set(0,0.45,0); fonteBase.castShadow = true;
+  scene.add(fonteBase);
+  const coluna = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.42,1.8,12), Mat.pedra);
+  coluna.position.set(0,1.4,0); scene.add(coluna);
+  const luzFonte = new THREE.PointLight(0x5588ff,0.7,12);
+  luzFonte.position.set(0,1.8,0); scene.add(luzFonte);
+  addColisorCirculo(0,0,2.9);
+
+  for(let i=0;i<4;i++){
+    const ang = i*(Math.PI/2)+Math.PI/4;
+    criarBanco(Math.cos(ang)*7.5, Math.sin(ang)*7.5, ang+Math.PI/2);
+  }
+}
+
+function criarBanco(x,z,rotY){
+  const g = new THREE.Group();
+  const assento = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.12,0.5), Mat.madeira);
+  assento.position.y = 0.45; assento.castShadow = true; g.add(assento);
+  const encosto = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.5,0.1), Mat.madeira);
+  encosto.position.set(0,0.72,-0.2); g.add(encosto);
+  [[-0.65,0.22,-0.15],[0.65,0.22,-0.15]].forEach(p=>{
+    const pe = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.44,0.4), Mat.metal);
+    pe.position.set(p[0],p[1],p[2]); g.add(pe);
+  });
+  g.position.set(x,0,z); g.rotation.y = rotY;
+  scene.add(g);
+  addColisorCaixa(x-0.9,x+0.9,z-0.4,z+0.4);
+}
+
+const lampadasPiscantes = [];
+const janelasComVida = [];
+
+function criarPostes(){
+  const posicoes = [
+    [6,14],[6,-14],[-6,14],[-6,-14],
+    [-45,20],[-45,-20],[-45,-45],
+    [-30,-30],[-10,-58],[-45,-58],
+    [20,40],[35,60],[55,55],[55,80],
+    [30,-20],[30,20],[6,60],[-6,-70]
+  ];
+  posicoes.forEach(p=>{
+    const g = new THREE.Group();
+    const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,4.4,8), Mat.metal);
+    poste.position.y = 2.2; poste.castShadow = true; g.add(poste);
+    const braco = new THREE.Mesh(new THREE.BoxGeometry(0.95,0.08,0.08), Mat.metal);
+    braco.position.set(0.4,4.2,0); g.add(braco);
+    const globo = new THREE.Mesh(new THREE.SphereGeometry(0.24,12,12), Mat.item);
+    globo.position.set(0.85,4.1,0); g.add(globo);
+    const luz = new THREE.PointLight(0xffcf8a, 1.2, 16, 2);
+    luz.position.set(0.85,4.0,0);
+    luz.userData.baseIntensidade = 1.2;
+    luz.userData.seedPiscar = Math.random()*100;
+    g.add(luz);
+    g.position.set(p[0],0,p[1]);
+    scene.add(g);
+    addColisorCirculo(p[0],p[1],0.4);
+    lampadasPiscantes.push(luz);
+  });
+}
+
+function criarCasasDecorativas(){
+  const posicoes = [
+    [-40,10],[-52,8],[-40,26],[-54,-4],
+    [-14,-30],[-22,-38],[-18,-46],
+    [26,-38],[38,-30],[46,-14],[50,4],[36,16],[44,26],
+    [-6,50],[10,46]
+  ];
+  posicoes.forEach(p=>{
+    const g = new THREE.Group();
+    const w=5.2+Math.random()*1.5, d=5.2+Math.random()*1.5, h=2.8+Math.random()*0.9;
+    const corpo = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), Mat.parede);
+    corpo.position.y = h/2; corpo.castShadow = true; corpo.receiveShadow = true; g.add(corpo);
+    const telhado = new THREE.Mesh(new THREE.ConeGeometry(w*0.82,1.8,4), Mat.telhado);
+    telhado.rotation.y = Math.PI/4; telhado.position.y = h+0.9; telhado.castShadow = true; g.add(telhado);
+    const aceso = Math.random() < 0.35;
+    const vidro = new THREE.Mesh(new THREE.PlaneGeometry(0.9,1.1), aceso?Mat.vidroAceso:Mat.vidroApagado);
+    vidro.position.set(0, h*0.55, d/2+0.01); g.add(vidro);
+    if(aceso){
+      const luzJanela = new THREE.PointLight(0xffcf8a,0.5,5);
+      luzJanela.position.set(0,h*0.55,d/2+0.3); g.add(luzJanela);
+      janelasComVida.push({mesh:vidro, luz:luzJanela, timer: 2+Math.random()*6});
+    }
+    g.position.set(p[0],0,p[1]); g.rotation.y = Math.random()*Math.PI;
+    scene.add(g);
+    addColisorCaixa(p[0]-w/2-0.1,p[0]+w/2+0.1,p[1]-d/2-0.1,p[1]+d/2+0.1);
+  });
+}
+
+function criarEstruturaComPorta({x,z, largura, profundidade, altura, matParede, matTelhado, temTelhado=true, rotY=0}){
+  const g = new THREE.Group();
+  const meiaL = largura/2, meiaP = profundidade/2, espessura = 0.3, vaoPorta = 1.7;
+
+  function parede(w,d,px,pz){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,altura,d), matParede);
+    m.position.set(px, altura/2, pz); m.castShadow = true; m.receiveShadow = true;
+    g.add(m); return m;
+  }
+  parede(largura, espessura, 0, -meiaP);
+  const segFrenteW = (largura - vaoPorta)/2;
+  parede(segFrenteW, espessura, -(vaoPorta/2 + segFrenteW/2), meiaP);
+  parede(segFrenteW, espessura,  (vaoPorta/2 + segFrenteW/2), meiaP);
+  parede(espessura, profundidade, -meiaL, 0);
+  parede(espessura, profundidade,  meiaL, 0);
+
+  if(temTelhado){
+    const telhado = new THREE.Mesh(new THREE.BoxGeometry(largura+0.6, 0.4, profundidade+0.6), matTelhado);
+    telhado.position.y = altura+0.2; telhado.castShadow = true; g.add(telhado);
+  }
+  const chaoInterno = new THREE.Mesh(new THREE.PlaneGeometry(largura-0.2,profundidade-0.2), Mat.calcada);
+  chaoInterno.rotation.x = -Math.PI/2; chaoInterno.position.y = 0.02; g.add(chaoInterno);
+
+  g.position.set(x,0,z); g.rotation.y = rotY;
+  scene.add(g);
+
+  const cos = Math.cos(rotY), sin = Math.sin(rotY);
+  function colisorMundo(lx,lz,hw,hd){
+    const wx = x + lx*cos - lz*sin;
+    const wz = z + lx*sin + lz*cos;
+    addColisorCaixa(wx-hw,wx+hw,wz-hd,wz+hd);
+  }
+  colisorMundo(0,-meiaP, largura/2, espessura);
+  colisorMundo(-(vaoPorta/2+segFrenteW/2), meiaP, segFrenteW/2, espessura);
+  colisorMundo( (vaoPorta/2+segFrenteW/2), meiaP, segFrenteW/2, espessura);
+  colisorMundo(-meiaL,0, espessura, profundidade/2);
+  colisorMundo( meiaL,0, espessura, profundidade/2);
+}
+
+function criarItemInterativo({x,y,z, cor=0xffe9a8, tamanho=0.28, dados}){
+  const geo = new THREE.OctahedronGeometry(tamanho,0);
+  const mesh = new THREE.Mesh(geo, Mat.item.clone());
+  mesh.material.color.set(cor); mesh.material.emissive.set(cor);
+  mesh.position.set(x,y,z); mesh.castShadow = true;
+  mesh.userData = Object.assign({interativo:true, girar:true}, dados);
+  scene.add(mesh);
+  interativos.push(mesh);
+  const luz = new THREE.PointLight(cor, 0.7, 5);
+  luz.position.set(x,y+0.2,z); scene.add(luz);
+  return mesh;
+}
+
+function criarPilhasEspalhadas(){
+  const coordsPilhas = [[-5, 12], [15, -15], [-42, 22], [-25, -40], [32, -35], [50, 20], [25, 45], [-50, -55]];
+  coordsPilhas.forEach(([x, z]) => {
+    criarItemInterativo({
+      x, y: 0.4, z, cor: 0xffd700, tamanho: 0.18,
+      dados: {
+        tipo: 'pilha', nomeItem: 'Pilhas de Lanterna', icone: '🔋',
+        descricao: 'Pacote de pilhas alcalinas. Restaura 50% da bateria.',
+        mensagem: 'Você coletou pilhas! Lanterna recarregada.'
+      }
+    });
+  });
+}
+
+function criarCasaComPista(id, x, z, clueIndex){
+  criarEstruturaComPorta({x,z, largura:8, profundidade:8, altura:3.2, matParede:Mat.parede2, matTelhado:Mat.telhado});
+  const mesa = new THREE.Mesh(new THREE.BoxGeometry(1.4,0.7,0.7), Mat.madeira);
+  mesa.position.set(x, 0.35, z-2.6); mesa.castShadow = true; scene.add(mesa);
+  addColisorCaixa(x-0.7,x+0.7,z-2.95,z-2.25);
+
+  const luzInterna = new THREE.PointLight(0x8fa3d9,0.4,7);
+  luzInterna.position.set(x,2.5,z); scene.add(luzInterna);
+
+  criarItemInterativo({
+    x, y:0.85, z:z-2.6, cor:0xd9c98a, tamanho:0.22,
+    dados:{
+      tipo:'pista', clueIndex, nomeItem:'Fotografia antiga', icone: '📷',
+      descricao:'Foto de família com um rosto borrado.', mensagem:'Você examina a foto...'
+    }
+  });
+}
+
+function criarPredioComPista(x,z, clueIndex){
+  criarEstruturaComPorta({x,z, largura:11, profundidade:9, altura:5.4, matParede:Mat.predio, matTelhado:Mat.metal});
+  const caixa = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), Mat.madeira);
+  caixa.position.set(x-3, 0.5, z-3); scene.add(caixa);
+  addColisorCaixa(x-3.5,x-2.5,z-3.5,z-2.5);
+
+  const luzInterna = new THREE.PointLight(0x8fa3d9,0.4,9);
+  luzInterna.position.set(x,3.8,z); scene.add(luzInterna);
+
+  criarItemInterativo({
+    x, y:1.0, z:z-3, cor:0xb9c8ff, tamanho:0.24,
+    dados:{
+      tipo:'pista', clueIndex, nomeItem:'Documento antigo', icone: '📄',
+      descricao:'Relatório mencionando evacuação silenciosa.', mensagem:'O documento relata uma fuga em massa...'
+    }
+  });
+}
+
+function criarFlorestaComPista(){
+  const cx=55, cz=60;
+  for(let i=0;i<45;i++){
+    const ang = Math.random()*Math.PI*2;
+    const raio = 6 + Math.random()*30;
+    const x = cx + Math.cos(ang)*raio, z = cz + Math.sin(ang)*raio;
+    if(Math.abs(x-cx)<4 && Math.abs(z-cz)<4) continue;
+    criarArvore(x,z, 1+Math.random()*0.5);
+  }
+  const toco = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.6,0.6,10), Mat.tronco);
+  toco.position.set(cx,0.3,cz); toco.castShadow = true; scene.add(toco);
+  addColisorCirculo(cx,cz,0.7);
+
+  criarItemInterativo({
+    x:cx, y:0.75, z:cz, cor:0xffb0a0, tamanho:0.2,
+    dados:{
+      tipo:'pista', clueIndex:3, nomeItem:'Gravador antigo', icone: '🎙️',
+      descricao:'Gravador com uma fita quase no fim.', mensagem:'A fita reproduz um sussurro aterrorizante...'
+    }
+  });
+}
+
+function criarArvore(x,z,escala=1){
+  const g = new THREE.Group();
+  const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.18*escala,0.26*escala,2.3*escala,8), Mat.tronco);
+  tronco.position.y = 1.15*escala; tronco.castShadow = true; g.add(tronco);
+  for(let i=0;i<2;i++){
+    const copa = new THREE.Mesh(new THREE.ConeGeometry(1.3*escala-(i*0.3),2.2*escala,8), Mat.folhagem);
+    copa.position.y = 2.5*escala + i*1.1*escala; copa.castShadow = true; g.add(copa);
+  }
+  g.position.set(x,0,z); scene.add(g);
+  addColisorCirculo(x,z,0.4*escala);
+}
+
+function criarArvoresEspalhadas(){
+  const zonas = [[-45,10,12],[-45,-40,14],[-20,-20,8],[24,-10,10],[-10,50,12],[35,-45,12]];
+  zonas.forEach(([cx,cz,n])=>{
+    for(let i=0;i<n;i++){
+      const x = cx + (Math.random()-0.5)*20, z = cz + (Math.random()-0.5)*20;
+      if(Math.hypot(x,z) < 14) continue;
+      criarArvore(x,z, 0.8+Math.random()*0.5);
+    }
+  });
+}
+
+let portaSecretaMesh, luzFarolSecreto, gatilhoFinal;
+function criarCasaSecreta(x,z){
+  criarEstruturaComPorta({x,z, largura:7, profundidade:7, altura:3.0, matParede:Mat.secreta, matTelhado:Mat.telhado, rotY:Math.PI});
+
+  portaSecretaMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7,2.7,0.15), Mat.madeira);
+  portaSecretaMesh.position.set(x, 1.35, z + 3.5); portaSecretaMesh.castShadow = true;
+  scene.add(portaSecretaMesh);
+  const idxColisorPorta = colisores.length;
+  addColisorCaixa(x-0.9,x+0.9, z+3.42,z+3.58);
+  portaSecretaMesh.userData.colisorIndex = idxColisorPorta;
+  portaSecretaMesh.userData.interativo = true;
+  portaSecretaMesh.userData.tipo = 'porta_secreta';
+  interativos.push(portaSecretaMesh);
+
+  luzFarolSecreto = new THREE.PointLight(0x8fd1ff, 0.15, 45, 1.5);
+  luzFarolSecreto.position.set(x,7.5,z); scene.add(luzFarolSecreto);
+  const pilar = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,7.5,6), Mat.item.clone());
+  pilar.material.emissiveIntensity = 0.1;
+  pilar.position.set(x,3.75,z); scene.add(pilar);
+  luzFarolSecreto.userData.pilarVisual = pilar;
+
+  gatilhoFinal = criarItemInterativo({
+    x, y:0.9, z:z-2.5, cor:0xff9a6a, tamanho:0.26,
+    dados:{
+      tipo:'final', nomeItem:'Diário de Valesombra', icone: '📖',
+      descricao:'O último registro da cidade.', mensagem:'"...não foi uma doença. Foi uma escolha."'
+    }
+  });
+}
+
+function criarCarros(){
+  const posicoes = [[4,30,0],[-4,-4,Math.PI/2],[-40,-6,0],[-24,-34,Math.PI/2],[30,-24,0],[46,-6,Math.PI/2],[6,52,0],[-46,-52,0]];
+  posicoes.forEach(([x,z,rot])=>{
+    const g = new THREE.Group();
+    const corpo = new THREE.Mesh(new THREE.BoxGeometry(1.9,0.55,4), Mat.carro);
+    corpo.position.y = 0.55; corpo.castShadow = true; g.add(corpo);
+    const cabine = new THREE.Mesh(new THREE.BoxGeometry(1.7,0.5,2.1), Mat.carro);
+    cabine.position.set(0,1.05,-0.2); cabine.castShadow = true; g.add(cabine);
+    [[-0.95,0.3,1.3],[0.95,0.3,1.3],[-0.95,0.3,-1.3],[0.95,0.3,-1.3]].forEach(p=>{
+      const roda = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.28,10), Mat.metal);
+      roda.rotation.z = Math.PI/2; roda.position.set(p[0],p[1],p[2]); g.add(roda);
+    });
+    g.position.set(x,0,z); g.rotation.y = rot; scene.add(g);
+    if(Math.abs(Math.sin(rot))<0.5) addColisorCaixa(x-1,x+1,z-2.1,z+2.1);
+    else addColisorCaixa(x-2.1,x+2.1,z-1,z+1);
+  });
+}
+
+function criarObjetosDeCenario(){
+  const caixas = [[-3,6],[3,-9],[-42,4],[-16,-32],[26,-42],[42,10],[8,44]];
+  caixas.forEach(([x,z])=>{
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.7,0.7), Mat.madeira);
+    c.position.set(x,0.35,z); c.castShadow = true; scene.add(c);
+    addColisorCaixa(x-0.4,x+0.4,z-0.4,z+0.4);
+  });
+}
+
+function initControles(){
+  document.addEventListener('keydown', (e)=>{
+    switch(e.code){
+      case 'KeyW': Input.w = true; break;
+      case 'KeyA': Input.d = true; break;
+      case 'KeyS': Input.s = true; break;
+      case 'KeyD': Input.a = true; break;
+      case 'ShiftLeft': case 'ShiftRight': Input.shift = true; break;
+      case 'KeyE': tentarInteragir(); break;
+      case 'KeyF': if(Jogo.estado==='jogando') alternarLanterna(); break;
+      case 'KeyI': if(Jogo.estado==='jogando'||Jogo.estado==='inventario') alternarInventario(); break;
+      case 'Escape':
+        if(Jogo.estado==='jogando') pausarJogo();
+        else if(Jogo.estado==='pausado') continuarJogo();
+        else if(Jogo.estado==='inventario') alternarInventario();
+        break;
+    }
+  });
+  document.addEventListener('keyup', (e)=>{
+    switch(e.code){
+      case 'KeyW': Input.w = false; break;
+      case 'KeyA': Input.d = false; break;
+      case 'KeyS': Input.s = false; break;
+      case 'KeyD': Input.a = false; break;
+      case 'ShiftLeft': case 'ShiftRight': Input.shift = false; break;
+    }
+  });
+
+  document.addEventListener('mousemove', (e)=>{
+    if(Jogo.estado !== 'jogando' || document.pointerLockElement !== renderer.domElement) return;
+    const sens = 0.0022;
+    Jogador.yaw -= e.movementX * sens;
+    Jogador.pitch -= e.movementY * sens;
+    Jogador.pitch = Math.max(-1.35, Math.min(1.35, Jogador.pitch));
+  });
+
+  renderer.domElement.addEventListener('click', ()=>{
+    if(Jogo.estado==='jogando' && document.pointerLockElement !== renderer.domElement){
+      renderer.domElement.requestPointerLock();
+    }
+  });
+
+  document.addEventListener('pointerlockchange', ()=>{
+    if(document.pointerLockElement !== renderer.domElement && Jogo.estado==='jogando'){
+      pausarJogo();
+    }
+  });
+}
+
+function resolverColisoes(pos, raio){
+  for(let iter=0; iter<3; iter++){
+    for(const c of colisores){
+      if(c.tipo === 'caixa'){
+        const cx = Math.max(c.minX, Math.min(pos.x, c.maxX));
+        const cz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+        const dx = pos.x - cx, dz = pos.z - cz;
+        const distSq = dx*dx + dz*dz;
+        if(distSq < raio*raio){
+          if(distSq > 1e-6){
+            const dist = Math.sqrt(distSq);
+            const sobra = raio - dist;
+            pos.x += (dx/dist) * sobra; pos.z += (dz/dist) * sobra;
+          } else { pos.x += raio; }
+        }
+      } else if(c.tipo === 'circulo'){
+        const dx = pos.x - c.x, dz = pos.z - c.z;
+        const dist = Math.hypot(dx,dz);
+        const minDist = raio + c.r;
+        if(dist < minDist && dist > 1e-6){
+          const sobra = minDist - dist;
+          pos.x += (dx/dist) * sobra; pos.z += (dz/dist) * sobra;
+        }
+      }
+    }
+  }
+}
+
+function atualizarMovimento(delta){
+  const conf = DificuldadeConfig[Jogo.modoAtual];
+  const podeCorrer = Input.shift && Jogador.energia > 0 && (Input.w||Input.a||Input.s||Input.d);
+  Jogador.correndo = podeCorrer;
+  const velocidade = podeCorrer ? Jogador.velocidadeCorrer : Jogador.velocidadeAndar;
+
+  if(podeCorrer){
+    Jogador.energia = Math.max(0, Jogador.energia - 26*delta);
+  } else {
+    Jogador.energia = Math.min(100, Jogador.energia + conf.staminaRecup*delta);
+  }
+
+  if(Jogo.flashlightOn){
+    Jogo.batteryLevel = Math.max(0, Jogo.batteryLevel - conf.drenoBateria * delta);
+    atualizarHUDLanterna();
+    if(Jogo.batteryLevel <= 0) alternarLanterna();
+  }
+
+  const dirZ = new THREE.Vector3(-Math.sin(Jogador.yaw), 0, -Math.cos(Jogador.yaw));
+  const dirX = new THREE.Vector3(-Math.cos(Jogador.yaw), 0, Math.sin(Jogador.yaw));
+
+  const mover = new THREE.Vector3();
+  if(Input.w) mover.add(dirZ);
+  if(Input.s) mover.sub(dirZ);
+  if(Input.a) mover.sub(dirX);
+  if(Input.d) mover.add(dirX);
+
+  if(mover.lengthSq() > 0){
+    mover.normalize().multiplyScalar(velocidade*delta);
+    Jogador.pos.x += mover.x; Jogador.pos.z += mover.z;
+  }
+
+  resolverColisoes(Jogador.pos, Jogador.raio);
+  camera.position.set(Jogador.pos.x, Jogador.altura, Jogador.pos.z);
+  camera.rotation.y = Jogador.yaw;
+  camera.rotation.x = Jogador.pitch;
+}
+
+function atualizarMonstro(delta){
+  if(!Monstro.mesh) return;
+  const conf = DificuldadeConfig[Jogo.modoAtual];
+  const distJogador = Monstro.pos.distanceTo(Jogador.pos);
+
+  if(distJogador < conf.alcanceVisao || (Jogador.correndo && distJogador < conf.alcanceVisao * 1.6)){
+    Monstro.estado = 'perseguindo';
+  } else if(distJogador > conf.alcanceVisao * 2.2 && Monstro.estado === 'perseguindo'){
+    Monstro.estado = 'patrulha';
+  }
+
+  if(Monstro.estado === 'perseguindo'){
+    const direcao = new THREE.Vector3().subVectors(Jogador.pos, Monstro.pos).normalize();
+    Monstro.pos.addScaledVector(direcao, conf.velMonstro * delta);
+    if(distJogador < 1.3) dispararGameOver();
+  } else {
+    Monstro.timerTrocaAlvo -= delta;
+    if(Monstro.timerTrocaAlvo <= 0 || Monstro.pos.distanceTo(Monstro.alvoPatrulha) < 3){
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 15 + Math.random() * 25;
+      Monstro.alvoPatrulha.set(Jogador.pos.x + Math.cos(ang)*dist, 0, Jogador.pos.z + Math.sin(ang)*dist);
+      Monstro.timerTrocaAlvo = 8 + Math.random()*10;
+    }
+    const direcao = new THREE.Vector3().subVectors(Monstro.alvoPatrulha, Monstro.pos).normalize();
+    Monstro.pos.addScaledVector(direcao, (conf.velMonstro * 0.45) * delta);
+  }
+
+  Monstro.mesh.position.copy(Monstro.pos);
+  Monstro.mesh.lookAt(Jogador.pos.x, Jogador.pos.y, Jogador.pos.z);
+}
+
+function dispararGameOver(){
+  if(Jogo.estado !== 'jogando') return;
+  Jogo.estado = 'gameover';
+  document.exitPointerLock();
+  document.getElementById('hud').classList.remove('ativo');
+  document.getElementById('tela-gameover').classList.remove('hidden');
+}
+
+function atualizarHUDEnergia(){
+  document.getElementById('barra-energia').style.width = Jogador.energia + '%';
+}
+
+let alvoAtual = null;
+function atualizarInteracaoMaisProxima(){
+  raycaster.setFromCamera({x:0,y:0}, camera);
+  const alvos = interativos.filter(o=>o.visible !== false);
+  const hits = raycaster.intersectObjects(alvos, false);
+  const prompt = document.getElementById('interagir-prompt');
+  if(hits.length > 0 && hits[0].distance < 3.4){
+    alvoAtual = hits[0].object;
+    prompt.classList.add('visivel');
+  } else {
+    alvoAtual = null;
+    prompt.classList.remove('visivel');
+  }
+}
+
+function tentarInteragir(){
+  if(Jogo.estado !== 'jogando' || !alvoAtual) return;
+  const dados = alvoAtual.userData;
+  if(dados.tipo === 'pista') coletarPista(alvoAtual);
+  else if(dados.tipo === 'pilha') coletarPilha(alvoAtual);
+  else if(dados.tipo === 'final') dispararFinal();
+  else if(dados.tipo === 'porta_secreta') interagirPortaSecreta();
+}
+
+function mostrarMensagem(texto, duracao=4000){
+  const box = document.getElementById('mensagem-box');
+  box.textContent = texto;
+  box.classList.add('visivel');
+  clearTimeout(box._timeout);
+  box._timeout = setTimeout(()=>box.classList.remove('visivel'), duracao);
+}
+
+function coletarPilha(mesh){
+  Jogo.batteryLevel = Math.min(100, Jogo.batteryLevel + 50);
+  atualizarHUDLanterna();
+  scene.remove(mesh);
+  interativos.splice(interativos.indexOf(mesh),1);
+  mostrarMensagem('Você coletou pilhas! Bateria recarregada.', 3500);
+}
+
+function coletarPista(mesh){
+  const d = mesh.userData;
+  Jogo.cluesFound++;
+  Jogo.inventario.push({nome:d.nomeItem, icone:d.icone, descricao:d.descricao});
+  scene.remove(mesh);
+  interativos.splice(interativos.indexOf(mesh),1);
+
+  document.getElementById('pistas-texto').textContent = Jogo.cluesFound+'/3';
+  mostrarMensagem(d.mensagem, 4500);
+  mostrarBannerPista();
+  atualizarObjetivo();
+  atualizarInventarioDOM();
+
+  if(Jogo.cluesFound >= Jogo.totalClues){
+    luzFarolSecreto.intensity = 2.6;
+    if(luzFarolSecreto.userData.pilarVisual){
+      luzFarolSecreto.userData.pilarVisual.material.emissiveIntensity = 1.5;
+    }
+  }
+}
+
+function mostrarBannerPista(){
+  const banner = document.getElementById('banner-pista');
+  banner.classList.add('visivel');
+  clearTimeout(banner._timeout);
+  banner._timeout = setTimeout(()=>banner.classList.remove('visivel'), 2500);
+}
+
+function atualizarObjetivo(){
+  const el = document.getElementById('objetivo-texto');
+  if(Jogo.cluesFound === 0) el.textContent = 'Explore a cidade, desvie da criatura e ache pistas.';
+  else if(Jogo.cluesFound < 3) el.textContent = 'Encontre as demais pistas (' + Jogo.cluesFound + '/3).';
+  else if(!Jogo.secretHouseUnlocked) el.textContent = 'Encontre a casa secreta nos limites.';
+  else el.textContent = 'Entre na casa e descubra o segredo.';
+}
+
+function interagirPortaSecreta(){
+  if(Jogo.cluesFound < Jogo.totalClues){
+    mostrarMensagem('A porta está trancada. Você precisa das 3 pistas.');
+    return;
+  }
+  if(Jogo.secretHouseUnlocked) return;
+
+  Jogo.secretHouseUnlocked = true;
+  mostrarMensagem('A porta se destrancou.');
+  atualizarObjetivo();
+
+  const idx = portaSecretaMesh.userData.colisorIndex;
+  colisores[idx] = {tipo:'caixa', minX:0,maxX:0,minZ:0,maxZ:0};
+
+  const inicioRot = portaSecretaMesh.rotation.y;
+  const alvoRot = inicioRot + Math.PI/1.8;
+  const inicioTempo = performance.now();
+  function animarPorta(){
+    const t = Math.min(1,(performance.now()-inicioTempo)/800);
+    portaSecretaMesh.rotation.y = inicioRot + (alvoRot-inicioRot)*t;
+    if(t<1) requestAnimationFrame(animarPorta);
+  }
+  animarPorta();
+  interativos.splice(interativos.indexOf(portaSecretaMesh),1);
+}
+
+function dispararFinal(){
+  if(Jogo.finalDisparado) return;
+  Jogo.finalDisparado = true;
+  mostrarMensagem(gatilhoFinal.userData.mensagem, 5500);
+  atualizarObjetivo();
+
+  setTimeout(()=>{
+    const fade = document.getElementById('fade-preto');
+    fade.classList.add('visivel');
+    setTimeout(()=>{
+      Jogo.estado = 'vencido';
+      document.exitPointerLock();
+      document.getElementById('hud').classList.remove('ativo');
+      document.getElementById('tela-vitoria').classList.remove('hidden');
+      fade.classList.remove('visivel');
+    }, 1500);
+  }, 2400);
+}
+
+const frasesEvento = [
+  'A criatura está farejando por perto...',
+  'Passos pesados ecoam na neblina...',
+  'Você sente um frio gélido nas costas.',
+];
+
+function dispararEventoAleatorio(){
+  const box = document.getElementById('evento-texto');
+  box.textContent = frasesEvento[Math.floor(Math.random()*frasesEvento.length)];
+  box.classList.add('visivel');
+  setTimeout(()=>box.classList.remove('visivel'), 3000);
+}
+
+function atualizarLuzesPiscando(delta, tempo){
+  lampadasPiscantes.forEach(l=>{
+    const base = l.userData.baseIntensidade;
+    const ruido = Math.sin(tempo*3.5 + l.userData.seedPiscar) * 0.08;
+    l.intensity = base + ruido;
+  });
+
+  janelasComVida.forEach(j=>{
+    j.timer -= delta;
+    if(j.timer <= 0){
+      const ligado = j.mesh.material === Mat.vidroAceso;
+      j.mesh.material = ligado ? Mat.vidroApagado : Mat.vidroAceso;
+      j.luz.intensity = ligado ? 0 : 0.5;
+      j.timer = 3 + Math.random()*8;
+    }
+  });
+}
+
+function alternarInventario(){
+  const painel = document.getElementById('inventario');
+  if(Jogo.estado === 'inventario'){
+    Jogo.estado = 'jogando';
+    painel.classList.remove('ativo');
+    if(document.pointerLockElement !== renderer.domElement){
+      renderer.domElement.requestPointerLock();
+    }
+  } else if(Jogo.estado === 'jogando' || Jogo.estado === 'pausado'){
+    document.getElementById('tela-pausa').classList.add('hidden');
+    Jogo.estado = 'inventario';
+    painel.classList.add('ativo');
+    document.exitPointerLock();
+  }
+}
+
+function atualizarInventarioDOM(){
+  const lista = document.getElementById('inventario-lista');
+  const vazio = document.getElementById('inventario-vazio');
+  lista.innerHTML = '';
+  if(Jogo.inventario.length === 0){
+    vazio.style.display = 'block'; return;
+  }
+  vazio.style.display = 'none';
+  Jogo.inventario.forEach(item=>{
+    const div = document.createElement('div');
+    div.className = 'item-inventario';
+    div.innerHTML = `<div class="icone">${item.icone}</div>
+      <div><div><strong>${item.nome}</strong></div><div class="desc">${item.descricao}</div></div>`;
+    lista.appendChild(div);
+  });
+}
+
+function selecionarModo(modo){
+  Jogo.modoAtual = modo;
+  document.getElementById('tela-modos').classList.add('hidden');
+  document.getElementById('hud').classList.add('ativo');
+  Jogo.estado = 'jogando';
+  renderer.domElement.requestPointerLock();
+}
+
+function pausarJogo(){
+  Jogo.estado = 'pausado';
+  document.exitPointerLock();
+  document.getElementById('tela-pausa').classList.remove('hidden');
+}
+
+function continuarJogo(){
+  document.getElementById('tela-pausa').classList.add('hidden');
+  Jogo.estado = 'jogando';
+  renderer.domElement.requestPointerLock();
+}
+
+function configurarMenus(){
+  document.getElementById('btn-jogar').addEventListener('click', ()=>{
+    document.getElementById('tela-inicial').classList.add('hidden');
+    document.getElementById('tela-modos').classList.remove('hidden');
+  });
+
+  document.getElementById('modo-facil').addEventListener('click', ()=>selecionarModo('facil'));
+  document.getElementById('modo-medio').addEventListener('click', ()=>selecionarModo('medio'));
+  document.getElementById('modo-dificil').addEventListener('click', ()=>selecionarModo('dificil'));
+
+  document.getElementById('btn-controles').addEventListener('click', ()=>{
+    document.getElementById('tela-inicial').classList.add('hidden');
+    document.getElementById('tela-controles').classList.remove('hidden');
+  });
+  document.getElementById('btn-sobre').addEventListener('click', ()=>{
+    document.getElementById('tela-inicial').classList.add('hidden');
+    document.getElementById('tela-sobre').classList.remove('hidden');
+  });
+  document.querySelectorAll('[data-voltar="menu"]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      document.getElementById('tela-controles').classList.add('hidden');
+      document.getElementById('tela-sobre').classList.add('hidden');
+      document.getElementById('tela-modos').classList.add('hidden');
+      document.getElementById('tela-inicial').classList.remove('hidden');
+    });
+  });
+  document.getElementById('btn-continuar').addEventListener('click', continuarJogo);
+  document.getElementById('btn-inventario-pausa').addEventListener('click', alternarInventario);
+  document.getElementById('btn-fechar-inventario').addEventListener('click', ()=>{
+    alternarInventario();
+    if(Jogo.estado === 'jogando') renderer.domElement.requestPointerLock();
+  });
+  document.getElementById('btn-controles-pausa').addEventListener('click', ()=>{
+    document.getElementById('tela-pausa').classList.add('hidden');
+    document.getElementById('tela-controles').classList.remove('hidden');
+  });
+  document.getElementById('btn-reiniciar').addEventListener('click', ()=>window.location.reload());
+  document.getElementById('btn-menu-principal').addEventListener('click', ()=>window.location.reload());
+  document.getElementById('btn-jogar-novamente').addEventListener('click', ()=>window.location.reload());
+  document.getElementById('btn-tentar-novamente').addEventListener('click', ()=>window.location.reload());
+}
+
+function animar(){
+  requestAnimationFrame(animar);
+  const delta = Math.min(0.06, Jogo.clock.getDelta());
+  const tempo = Jogo.clock.getElapsedTime();
+
+  atualizarLuzesPiscando(delta, tempo);
+
+  if(Jogo.estado === 'jogando'){
+    atualizarMovimento(delta);
+    atualizarMonstro(delta);
+    atualizarInteracaoMaisProxima();
+    atualizarHUDEnergia();
+
+    Jogo.proximoEvento -= delta;
+    if(Jogo.proximoEvento <= 0){
+      dispararEventoAleatorio();
+      Jogo.proximoEvento = 15 + Math.random()*18;
+    }
+  } else if(Jogo.estado === 'menu'){
+    const t = tempo*0.05;
+    camera.position.set(Math.sin(t)*18, 3.2, Math.cos(t)*18);
+    camera.lookAt(0,1.4,0);
+  }
+
+  renderer.render(scene, camera);
+}
+
+function init(){
+  initRenderizador();
+  initIluminacao();
+  initMundo();
+  initControles();
+  configurarMenus();
+  atualizarObjetivo();
+  atualizarInventarioDOM();
+  atualizarHUDLanterna();
+  animar();
+}
+init();
+</script>
+</body>
+</html>
